@@ -690,16 +690,7 @@ function formatPunDate(rawValue) {
             return;
           }
 
-          csvHeaders.forEach(h => {
-          const val = row[h] !== undefined && row[h] !== null ? String(row[h]).trim() : "";
-          if (isOperatorHeader(h)) {
-          cleanRow[h] = resolveOperatorName(val);
-          } else if (isDateHeader(h)) {
-          cleanRow[h] = formatPunDate(val);
-          } else {
-          cleanRow[h] = val;
-          }
-          });
+         
 
           csvHeaders = headers;
           allRows = results.data.map(row => {
