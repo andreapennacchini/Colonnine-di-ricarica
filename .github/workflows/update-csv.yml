@@ -1,0 +1,25 @@
+name: Aggiorna CSV colonnine
+
+on:
+  schedule:
+    - cron: "0 4 * * *" # Ogni giorno alle 04:00 UTC
+  workflow_dispatch: # Permette anche l'avvio manuale da GitHub
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scarica CSV
+        run: |
+          curl -fsSL "https://raw.githubusercontent.com/ondata/rete_ricarica_veicoli_elettrici/main/data/rete_ricarica_veicoli_elettrici.csv" -o colonnine.csv
+      - name: Commit se modificato
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add colonnine.csv
+          git diff --staged --quiet || git commit -m "Aggiorna colonnine.csv"
+          git push
