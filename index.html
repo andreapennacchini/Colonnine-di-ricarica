@@ -57,6 +57,7 @@
     .controls {
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
       gap: 12px;
       background: var(--card);
       padding: 16px;
@@ -65,7 +66,7 @@
       margin-bottom: 14px;
     }
 
-    .controls input, .controls select {
+    .controls input[type="text"], .controls select {
       padding: 10px 12px;
       border: 1px solid var(--border);
       border-radius: 6px;
@@ -73,6 +74,29 @@
       flex: 1;
       min-width: 180px;
       background: #fff;
+    }
+
+    .flag-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+    }
+
+    .flag-toggle input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--primary);
+      cursor: pointer;
     }
 
     .columns-bar {
@@ -265,6 +289,10 @@
       <select id="cityFilter">
         <option value="">Tutte le città / comuni</option>
       </select>
+      <label class="flag-toggle" for="dcOnlyFilter">
+        <input type="checkbox" id="dcOnlyFilter">
+        <span>Solo colonnine DC</span>
+      </label>
     </div>
 
     <div class="columns-bar">
@@ -298,8 +326,6 @@
   </div>
 
   <script>
-    // Usa "./colonnine.csv" se lo aggiorni nel tuo repo con GitHub Actions,
-    // oppure l'URL raw del repository open data.
     const CSV_URLS = [
       "./colonnine.csv",
       "https://raw.githubusercontent.com/ondata/rete_ricarica_veicoli_elettrici/main/data/rete_ricarica_veicoli_elettrici.csv"
@@ -331,6 +357,7 @@
     const regionFilter = document.getElementById("regionFilter");
     const provinceFilter = document.getElementById("provinceFilter");
     const cityFilter = document.getElementById("cityFilter");
+    const dcOnlyFilter = document.getElementById("dcOnlyFilter");
     const columnsList = document.getElementById("columnsList");
     const showAllColsBtn = document.getElementById("showAllColsBtn");
     const tableHead = document.getElementById("tableHead");
@@ -402,6 +429,25 @@
       const lon = headers.find(h => ["lon", "lng", "longitude", "longitudine"].includes(h.toLowerCase()))
         || headers.find(h => h.toLowerCase().includes("lon") || h.toLowerCase().includes("lng"));
       return { lat, lon };
+    }
+
+    // Riconosce colonnine DC da prese/connettori, alimentazione o descrizioni nel CSV
+    function isDcStation(row) {
+      const preferredCols = csvHeaders.filter(h => {
+        const low = h.toLowerCase();
+        return ["dc", "corrente", "power", "potenza", "socket", "presa", "connett", "connector", "evse", "type", "tipo", "format", "standard"].some(k => low.includes(k));
+      });
+
+      const sourceValues = (preferredCols.length ? preferredCols : csvHeaders).map(h => String(row[h] || ""));
+      const combined = sourceValues.join(" ");
+
+      if (/\bDC\b/i.test(combined) || /corrente\s*continua/i.test(combined) || /direct[_\s-]*current/i.test(combined)) {
+        return true;
+      }
+      if (/(ccs|chademo|combo|hpc|supercharger|iec_62196_t2_combo)/i.test(combined)) {
+        return true;
+      }
+      return false;
     }
 
     function loadCsvFromCandidates(index = 0, bustCache = false) {
@@ -557,13 +603,15 @@
       const regCol = findRegionHeader(csvHeaders);
       const provCol = findProvinceHeader(csvHeaders);
       const cityCol = findCityHeader(csvHeaders);
+      const dcOnly = dcOnlyFilter.checked;
 
       const filtered = allRows.filter(row => {
         const matchReg = !regionFilter.value || !regCol || row[regCol] === regionFilter.value;
         const matchProv = !provinceFilter.value || !provCol || row[provCol] === provinceFilter.value;
         const matchCity = !cityFilter.value || !cityCol || row[cityCol] === cityFilter.value;
+        const matchDc = !dcOnly || isDcStation(row);
         const matchText = !query || Object.values(row).some(val => String(val).toLowerCase().includes(query));
-        return matchReg && matchProv && matchCity && matchText;
+        return matchReg && matchProv && matchCity && matchDc && matchText;
       });
 
       const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
@@ -575,7 +623,8 @@
 
       const shownFrom = filtered.length === 0 ? 0 : startIdx + 1;
       const shownTo = Math.min(startIdx + PAGE_SIZE, filtered.length);
-      stats.textContent = `Trovate ${filtered.length.toLocaleString("it-IT")} colonnine (mostrate: ${shownFrom.toLocaleString("it-IT")}–${shownTo.toLocaleString("it-IT")}) · Colonne visibili: ${visibleCols.length}/${csvHeaders.length}`;
+      const dcTag = dcOnly ? " · Filtro: solo DC" : "";
+      stats.textContent = `Trovate ${filtered.length.toLocaleString("it-IT")} colonnine (mostrate: ${shownFrom.toLocaleString("it-IT")}–${shownTo.toLocaleString("it-IT")})${dcTag} · Colonne visibili: ${visibleCols.length}/${csvHeaders.length}`;
 
       pageInfo.textContent = `Pagina ${currentPage.toLocaleString("it-IT")} di ${totalPages.toLocaleString("it-IT")}`;
       prevBtn.disabled = currentPage <= 1;
@@ -626,6 +675,7 @@
     regionFilter.addEventListener("change", () => { provinceFilter.value = ""; cityFilter.value = ""; syncGeoFilters(); currentPage = 1; renderAll(); });
     provinceFilter.addEventListener("change", () => { cityFilter.value = ""; syncGeoFilters(); currentPage = 1; renderAll(); });
     cityFilter.addEventListener("change", () => { syncGeoFilters(); currentPage = 1; renderAll(); });
+    dcOnlyFilter.addEventListener("change", () => { currentPage = 1; renderAll(); });
 
     prevBtn.addEventListener("click", () => { if (currentPage > 1) { currentPage--; renderAll(); window.scrollTo({ top: 0, behavior: "smooth" }); } });
     nextBtn.addEventListener("click", () => { currentPage++; renderAll(); window.scrollTo({ top: 0, behavior: "smooth" }); });
