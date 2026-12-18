@@ -819,7 +819,7 @@ allRows = results.data.map(row => {
       }
 
       cardsGrid.innerHTML = pageItems.map(({ row, distKm }) => {
-        const titleText = (titleCol && row[titleCol]) ? row[titleCol] : "Colonnina di ricarica";
+        const titleText = (row._gestore && row._gestore !== "-") ? row._gestore : "Colonnina di ricarica";
         const distBadge = (userLocation && Number.isFinite(distKm))
           ? `<span class="dist-badge">${escapeHtml(formatDistance(distKm))}</span>`
           : "";
