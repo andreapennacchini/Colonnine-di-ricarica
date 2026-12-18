@@ -829,6 +829,8 @@ function formatPunDate(rawValue) {
       const cityCol = findCityHeader(csvHeaders);
       const dcOnly = dcOnlyFilter.checked;
       const maxRadiusKm = radiusFilter.value ? Number(radiusFilter.value) : null;
+      const rawVal = row[col];
+      const displayVal = isDateHeader(col) ? formatPunDate(rawVal) : (rawVal || "-");
 
       let filtered = allRows
         .map(row => {
