@@ -559,20 +559,33 @@ function resolveOperatorFromEvse(idEvse) {
     }
 
     function isDateHeader(headerName) {
-  const low = String(headerName || "").toLowerCase();
-  return low === "data_ultimo_aggiornamento" || low === "data_di_caricamento" || low.includes("data_");
+  const low = String(headerName || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+  return (
+    low.includes("data_") ||
+    low.includes("data ") ||
+    low.includes("aggiornamento") ||
+    low.includes("caricamento") ||
+    low === "data"
+  );
 }
 
 function formatPunDate(rawValue) {
-  const clean = String(rawValue ?? "").trim();
+  if (rawValue === null || rawValue === undefined) return "-";
+  const clean = String(rawValue).trim();
   if (!clean || clean === "-") return "-";
 
-  // Gestisce eventuali notazioni scientifiche o numeri puri
-  if (/^[+-]?\d+(\.\d+)?(e[+-]?\d+)?$/i.test(clean)) {
-    const num = Number(clean);
+  // Rimuove eventuali separatori o spazi in numeri tipo "1 711 005 780 000"
+  const compact = clean.replace(/\s+/g, "");
+
+  if (/^[+-]?\d+(\.\d+)?(e[+-]?\d+)?$/i.test(compact)) {
+    const num = Number(compact);
     if (!Number.isFinite(num)) return clean;
-    // Se sono secondi (10 cifre) converte in ms; se millisecondi (13 cifre) lascia così
-    const ms = Math.abs(num) < 1e12 ? num * 1000 : num;
+
+    // Timestamp in secondi (10 cifre) -> ms; in millisecondi (13 cifre) -> invariato
+    const ms = Math.abs(num) < 1e11 ? num * 1000 : num;
     const d = new Date(ms);
     if (!Number.isNaN(d.getTime())) {
       return d.toLocaleString("it-IT", {
@@ -585,7 +598,6 @@ function formatPunDate(rawValue) {
     }
   }
 
-  // Fallback per date già in formato ISO/testuale
   const parsed = Date.parse(clean);
   if (!Number.isNaN(parsed)) {
     return new Date(parsed).toLocaleString("it-IT", {
