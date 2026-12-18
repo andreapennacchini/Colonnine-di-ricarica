@@ -649,14 +649,16 @@ function resolveOperatorFromEvse(idEvse) {
           }
 
           csvHeaders = headers;
-          allRows = results.data.map(row => {
-            const cleanRow = {};
-            csvHeaders.forEach(h => {
-              const val = row[h] !== undefined && row[h] !== null ? String(row[h]).trim() : "";
-              cleanRow[h] = isOperatorHeader(h) ? resolveOperatorName(val) : val;
-            });
-            return cleanRow;
-          });
+allRows = results.data.map(row => {
+  const cleanRow = {};
+  csvHeaders.forEach(h => {
+    const val = row[h] !== undefined && row[h] !== null ? String(row[h]).trim() : "";
+    cleanRow[h] = isOperatorHeader(h) ? resolveOperatorName(val) : val;
+  });
+  const evseCol = csvHeaders.find(h => h.toLowerCase() === "id_evse");
+  cleanRow._gestore = evseCol ? resolveOperatorFromEvse(cleanRow[evseCol]) : "-";
+  return cleanRow;
+});
 
           statusLine.textContent = `Sorgente attiva: ${baseUrl} · Aggiornato: ${new Date().toLocaleString("it-IT")}`;
           syncGeoFilters();
