@@ -426,35 +426,17 @@
     const PAGE_SIZE = 100;
 
     const OPERATOR_NAMES = {
-  "ENX": "Enel X Way",
-  "BEC": "Be Charge",
-  "A2A": "A2A E-Moving",
-  "ASM": "ASM",
-  "EWI": "Ewiva",
-  "A2C": "A2A / City Plug",
-  "F2X": "Free To X",
-  "GAU": "GAU",
-  "CGR": "CGR",
-  "ECO": "ECO",
-  "SCA": "SCA"
-};
-
-function extractEvseOperatorCode(idEvse) {
-  const clean = String(idEvse ?? "").trim().toUpperCase();
-  if (clean.length < 6) return "";
-  // Caratteri 4, 5 e 6 (indici 3, 4, 5)
-  const code = clean.slice(3, 6);
-  return /^[A-Z0-9]{3}$/.test(code) ? code : "";
-}
-
-function resolveOperatorFromEvse(idEvse) {
-  const code = extractEvseOperatorCode(idEvse);
-  if (!code) return "-";
-  if (OPERATOR_NAMES[code]) {
-    return `${OPERATOR_NAMES[code]} (${code})`;
-  }
-  return code;
-}
+      "ENX": "Enel X Way",
+      "EWE": "Ewiva",
+      "BEP": "Be Charge",
+      "A2A": "A2A E-Moving",
+      "ION": "Ionity",
+      "TES": "Tesla",
+      "DUV": "Duferco Energia",
+      "NEO": "Neogy",
+      "REP": "Repower",
+      "PLEN": "Plenitude On The Road"
+    };
 
     let allRows = [];
     let csvHeaders = [];
@@ -558,20 +540,6 @@ function resolveOperatorFromEvse(idEvse) {
       return Number.isFinite(num) ? num : NaN;
     }
 
-  const parsed = Date.parse(clean);
-  if (!Number.isNaN(parsed)) {
-    return new Date(parsed).toLocaleString("it-IT", {
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit"
-    });
-  }
-
-  return clean;
-}
-
     function haversineKm(lat1, lon1, lat2, lon2) {
       const R = 6371;
       const toRad = deg => (deg * Math.PI) / 180;
@@ -662,27 +630,14 @@ function resolveOperatorFromEvse(idEvse) {
             return;
           }
 
-          csvHeaders.forEach(h => {
-          const val = row[h] !== undefined && row[h] !== null ? String(row[h]).trim() : "";
-          if (isOperatorHeader(h)) {
-          cleanRow[h] = resolveOperatorName(val);
-          } else if (isDateHeader(h)) {
-          cleanRow[h] = formatPunDate(val);
-          } else {
-          cleanRow[h] = val;
-          }
-          });
-
           csvHeaders = headers;
           allRows = results.data.map(row => {
-          const cleanRow = {};
-          csvHeaders.forEach(h => {
-          const val = row[h] !== undefined && row[h] !== null ? String(row[h]).trim() : "";
-          cleanRow[h] = isOperatorHeader(h) ? resolveOperatorName(val) : val;
-          });
-          const evseCol = csvHeaders.find(h => h.toLowerCase() === "id_evse");
-          cleanRow._gestore = evseCol ? resolveOperatorFromEvse(cleanRow[evseCol]) : "-";
-          return cleanRow;
+            const cleanRow = {};
+            csvHeaders.forEach(h => {
+              const val = row[h] !== undefined && row[h] !== null ? String(row[h]).trim() : "";
+              cleanRow[h] = isOperatorHeader(h) ? resolveOperatorName(val) : val;
+            });
+            return cleanRow;
           });
 
           statusLine.textContent = `Sorgente attiva: ${baseUrl} · Aggiornato: ${new Date().toLocaleString("it-IT")}`;
@@ -789,8 +744,6 @@ function resolveOperatorFromEvse(idEvse) {
       const cityCol = findCityHeader(csvHeaders);
       const dcOnly = dcOnlyFilter.checked;
       const maxRadiusKm = radiusFilter.value ? Number(radiusFilter.value) : null;
-      const rawVal = row[col];
-      const displayVal = isDateHeader(col) ? formatPunDate(rawVal) : (rawVal || "-");
 
       let filtered = allRows
         .map(row => {
@@ -846,7 +799,7 @@ function resolveOperatorFromEvse(idEvse) {
       }
 
       cardsGrid.innerHTML = pageItems.map(({ row, distKm }) => {
-        const titleText = (row._gestore && row._gestore !== "-") ? row._gestore : "Colonnina di ricarica";
+        const titleText = (titleCol && row[titleCol]) ? row[titleCol] : "Colonnina di ricarica";
         const distBadge = (userLocation && Number.isFinite(distKm))
           ? `<span class="dist-badge">${escapeHtml(formatDistance(distKm))}</span>`
           : "";
