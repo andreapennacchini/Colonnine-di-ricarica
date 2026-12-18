@@ -370,6 +370,9 @@
       </div>
     </header>
 
+    <details class="columns-panel" id="columnsPanel">
+  <summary class="columns-summary">Filtri di ricerca</summary>
+    
     <div class="controls">
       <input type="text" id="searchInput" placeholder="Cerca in tutte le colonne (indirizzo, gestore, ecc.)...">
       <select id="regionFilter">
@@ -394,19 +397,19 @@
       </label>
     </div>
 
-    <details class="columns-panel" id="columnsPanel">
-  <summary class="columns-summary">Elementi da visualizzare</summary>
-  
+       </details>
 
     
-    <div class="columns-bar">
+
+    <details class="columns-panel" id="columnsPanel">
+  <summary class="columns-summary">Elementi da visualizzare nella scheda</summary>
+      <div class="columns-bar">
       <div class="columns-header">
         <span>Colonne del CSV da mostrare nelle schede:</span>
         <button type="button" class="btn-reset-cols" id="showAllColsBtn">Mostra tutte le colonne</button>
       </div>
       <div class="columns-list" id="columnsList"></div>
     </div>
-
       </details>
 
     <div class="stats-bar">
