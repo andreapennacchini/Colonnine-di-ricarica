@@ -558,46 +558,6 @@ function resolveOperatorFromEvse(idEvse) {
       return Number.isFinite(num) ? num : NaN;
     }
 
-    function isDateHeader(headerName) {
-  const low = String(headerName || "")
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-  return (
-    low.includes("data_") ||
-    low.includes("data ") ||
-    low.includes("aggiornamento") ||
-    low.includes("caricamento") ||
-    low === "data"
-  );
-}
-
-function formatPunDate(rawValue) {
-  if (rawValue === null || rawValue === undefined) return "-";
-  const clean = String(rawValue).trim();
-  if (!clean || clean === "-") return "-";
-
-  // Rimuove eventuali separatori o spazi in numeri tipo "1 711 005 780 000"
-  const compact = clean.replace(/\s+/g, "");
-
-  if (/^[+-]?\d+(\.\d+)?(e[+-]?\d+)?$/i.test(compact)) {
-    const num = Number(compact);
-    if (!Number.isFinite(num)) return clean;
-
-    // Timestamp in secondi (10 cifre) -> ms; in millisecondi (13 cifre) -> invariato
-    const ms = Math.abs(num) < 1e11 ? num * 1000 : num;
-    const d = new Date(ms);
-    if (!Number.isNaN(d.getTime())) {
-      return d.toLocaleString("it-IT", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit"
-      });
-    }
-  }
-
   const parsed = Date.parse(clean);
   if (!Number.isNaN(parsed)) {
     return new Date(parsed).toLocaleString("it-IT", {
