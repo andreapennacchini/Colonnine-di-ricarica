@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Elenco Colonnine di Ricarica Elettrica (PUN)</title>
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <style>
+    :root {
+      --primary: #0f766e;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 16px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1600px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    h1 { margin: 0 0 4px 0; font-size: clamp(1.25rem, 2.5vw, 1.65rem); color: var(--primary); }
+    .subtitle { margin: 0; color: var(--muted); font-size: 0.9rem; word-break: break-word; }
+
+    .btn-refresh {
+      display: inline-block;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    .btn-refresh:hover { opacity: 0.92; }
+    .btn-refresh:disabled { opacity: 0.6; cursor: wait; }
+
+    .btn-secondary {
+      background: var(--card);
+      color: var(--primary);
+      border: 1px solid var(--primary);
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      background: var(--card);
+      padding: 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+
+    .controls input[type="text"], .controls select {
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.95rem;
+      flex: 1 1 200px;
+      min-width: 0;
+      background: #fff;
+    }
+
+    .flag-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .flag-toggle input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    .columns-bar {
+      background: var(--card);
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+
+    .columns-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .btn-reset-cols {
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      font-weight: 500;
+    }
+    .btn-reset-cols:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .columns-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .col-toggle-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--primary);
+      background: #ccfbf1;
+      color: #0f766e;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .col-toggle-btn.is-hidden {
+      background: #f1f5f9;
+      border-color: #cbd5e1;
+      color: var(--muted);
+      font-weight: 500;
+      text-decoration: line-through;
+    }
+
+    .stats-bar {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    /* Griglia a schede adattiva: 1 colonna su schermi stretti, più colonne su schermi larghi */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+      gap: 14px;
+      width: 100%;
+    }
+
+    .station-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 1.02rem;
+      font-weight: 700;
+      color: var(--text);
+      overflow-wrap: anywhere;
+    }
+
+    .card-badges {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .dist-badge {
+      background: #ccfbf1;
+      color: #0f766e;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .card-fields {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px 12px;
+    }
+
+    .field-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: #f8fafc;
+    }
+
+    .field-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .field-label {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+      overflow-wrap: anywhere;
+    }
+
+    .field-hide-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 0.75rem;
+      cursor: pointer;
+      padding: 0 3px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+    .field-hide-btn:hover { color: #b91c1c; }
+
+    .field-value {
+      font-size: 0.9rem;
+      color: var(--text);
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .card-footer {
+      margin-top: auto;
+      padding-top: 8px;
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .map-link {
+      color: var(--primary);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+    .map-link:hover { text-decoration: underline; }
+
+    .pagination {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .pagination button {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 500;
+    }
+
+    .pagination button:hover:not(:disabled) {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .pagination button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .page-info {
+      font-size: 0.9rem;
+      color: var(--muted);
+      padding: 0 6px;
+    }
+
+    .loading, .empty {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 40px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      color: var(--muted);
+    }
+
+    /* Su smartphone in verticale: una sola scheda larga per riga */
+    @media (max-width: 540px) {
+      body { padding: 10px; }
+      .cards-grid { grid-template-columns: 1fr; }
+      .card-fields { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Colonnine di Ricarica Elettrica (Dati PUN)</h1>
+        <p class="subtitle" id="statusLine">Pronto al caricamento...</p>
+      </div>
+      <div class="header-actions">
+        <button type="button" class="btn-refresh btn-secondary" id="locateBtn">Usa la mia posizione</button>
+        <button type="button" class="btn-refresh" id="reloadBtn">Ricarica dati</button>
+      </div>
+    </header>
+
+    <div class="controls">
+      <input type="text" id="searchInput" placeholder="Cerca in tutte le colonne (indirizzo, gestore, ecc.)...">
+      <select id="regionFilter">
+        <option value="">Tutte le regioni</option>
+      </select>
+      <select id="provinceFilter">
+        <option value="">Tutte le province</option>
+      </select>
+      <select id="cityFilter">
+        <option value="">Tutte le città / comuni</option>
+      </select>
+      <select id="radiusFilter">
+        <option value="">Qualsiasi distanza</option>
+        <option value="10">Entro 10 km</option>
+        <option value="25">Entro 25 km</option>
+        <option value="50">Entro 50 km</option>
+        <option value="100">Entro 100 km</option>
+      </select>
+      <label class="flag-toggle" for="dcOnlyFilter">
+        <input type="checkbox" id="dcOnlyFilter">
+        <span>Solo colonnine DC</span>
+      </label>
+    </div>
+
+    <div class="columns-bar">
+      <div class="columns-header">
+        <span>Colonne del CSV da mostrare nelle schede:</span>
+        <button type="button" class="btn-reset-cols" id="showAllColsBtn">Mostra tutte le colonne</button>
+      </div>
+      <div class="columns-list" id="columnsList"></div>
+    </div>
+
+    <div class="stats-bar">
+      <div id="stats">Caricamento dati in corso...</div>
+    </div>
+
+    <div class="cards-grid" id="cardsGrid">
+      <div class="loading">Attendere, lettura del dataset...</div>
+    </div>
+
+    <div class="pagination" id="pagination">
+      <button id="prevBtn" disabled>« Precedente</button>
+      <span class="page-info" id="pageInfo">Pagina 1 di 1</span>
+      <button id="nextBtn" disabled>Successiva »</button>
+    </div>
+  </div>
+
+  <script>
+    const CSV_URLS = [
+      "./colonnine.csv",
+      "https://raw.githubusercontent.com/ondata/rete_ricarica_veicoli_elettrici/main/data/rete_ricarica_veicoli_elettrici.csv"
+    ];
+    const STORAGE_KEY = "pun_hidden_columns_v1";
+    const PAGE_SIZE = 100;
+
+   const OPERATOR_NAMES = {
+  "ENX": "Enel X Way",
+  "BEC": "Be Charge",
+  "A2A": "A2A E-Moving",
+  "ASM": "ASM",
+  "EWI": "Ewiva",
+  "A2C": "A2A / City Plug",
+  "F2X": "Free To X",
+  "GAU": "GAU",
+  "CGR": "CGR",
+  "ECO": "ECO",
+  "SCA": "SCA"
+};
+
+function extractEvseOperatorCode(idEvse) {
+  const clean = String(idEvse ?? "").trim().toUpperCase();
+  if (clean.length < 6) return "";
+  // Caratteri 4, 5 e 6 (indici 3, 4, 5)
+  const code = clean.slice(3, 6);
+  return /^[A-Z0-9]{3}$/.test(code) ? code : "";
+}
+
+function resolveOperatorFromEvse(idEvse) {
+  const code = extractEvseOperatorCode(idEvse);
+  if (!code) return "-";
+  if (OPERATOR_NAMES[code]) {
+    return `${OPERATOR_NAMES[code]} (${code})`;
+  }
+  return code;
+}
+
+    let allRows = [];
+    let csvHeaders = [];
+    let hiddenCols = new Set(loadHiddenCols());
+    let currentPage = 1;
+    let userLocation = null;
+
+    const statusLine = document.getElementById("statusLine");
+    const locateBtn = document.getElementById("locateBtn");
+    const reloadBtn = document.getElementById("reloadBtn");
+    const searchInput = document.getElementById("searchInput");
+    const regionFilter = document.getElementById("regionFilter");
+    const provinceFilter = document.getElementById("provinceFilter");
+    const cityFilter = document.getElementById("cityFilter");
+    const radiusFilter = document.getElementById("radiusFilter");
+    const dcOnlyFilter = document.getElementById("dcOnlyFilter");
+    const columnsList = document.getElementById("columnsList");
+    const showAllColsBtn = document.getElementById("showAllColsBtn");
+    const cardsGrid = document.getElementById("cardsGrid");
+    const stats = document.getElementById("stats");
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const pageInfo = document.getElementById("pageInfo");
+
+    function loadHiddenCols() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveHiddenCols() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify([...hiddenCols]));
+      } catch (e) {}
+    }
+
+    function normalizeHeader(h) {
+      return String(h || "").replace(/^\uFEFF/, "").trim();
+    }
+
+    function resolveOperatorName(rawValue) {
+      const clean = String(rawValue ?? "").trim();
+      if (!clean) return "";
+      const upper = clean.toUpperCase();
+      return OPERATOR_NAMES[upper] ? `${OPERATOR_NAMES[upper]} (${clean})` : clean;
+    }
+
+    function isOperatorHeader(headerName) {
+      const h = headerName.toLowerCase();
+      return ["cpo", "operatore", "gestore", "party_id", "operator_id"].some(k => h === k || h.includes(k));
+    }
+
+    function findRegionHeader(headers) {
+      const exact = ["regione", "region", "den_reg", "nome_regione"];
+      return headers.find(h => exact.includes(h.toLowerCase()))
+        || headers.find(h => h.toLowerCase().includes("region"))
+        || null;
+    }
+
+    function findProvinceHeader(headers) {
+      const exact = ["provincia", "province", "sigla_provincia", "prov", "cod_prov", "sigla_prov"];
+      return headers.find(h => exact.includes(h.toLowerCase()))
+        || headers.find(h => h.toLowerCase().includes("prov"))
+        || null;
+    }
+
+    function findCityHeader(headers) {
+      const exact = ["comune", "citta", "città", "city", "municipality", "town", "localita", "località"];
+      return headers.find(h => exact.includes(h.toLowerCase()))
+        || headers.find(h => {
+          const low = h.toLowerCase();
+          return low.includes("comun") || low.includes("city") || low.includes("citt") || low.includes("municip");
+        })
+        || null;
+    }
+
+    function findTitleHeader(headers) {
+      const keys = ["ID_EVSE", "cpo", "operatore", "gestore", "denominazione", "ragione_sociale", "name", "indirizzo", "address"];
+      for (const k of keys) {
+        const match = headers.find(h => h.toLowerCase() === k || h.toLowerCase().includes(k));
+        if (match) return match;
+      }
+      return headers[0] || null;
+    }
+
+    function findLatLonHeaders(headers) {
+      const lat = headers.find(h => ["lat", "latitude", "latitudine"].includes(h.toLowerCase()))
+        || headers.find(h => h.toLowerCase().includes("lat"));
+      const lon = headers.find(h => ["lon", "lng", "longitude", "longitudine"].includes(h.toLowerCase()))
+        || headers.find(h => h.toLowerCase().includes("lon") || h.toLowerCase().includes("lng"));
+      return { lat, lon };
+    }
+
+    function parseCoord(val) {
+      if (val === undefined || val === null) return NaN;
+      const num = parseFloat(String(val).replace(",", ".").trim());
+      return Number.isFinite(num) ? num : NaN;
+    }
+
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const toRad = deg => (deg * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function formatDistance(km) {
+      if (!Number.isFinite(km)) return "";
+      if (km < 1) return `${Math.round(km * 1000)} m`;
+      return `${km.toFixed(1).replace(".", ",")} km`;
+    }
+
+    function requestUserLocation() {
+      if (!("geolocation" in navigator)) {
+        statusLine.textContent = "Geolocalizzazione non supportata da questo browser.";
+        return;
+      }
+
+      locateBtn.disabled = true;
+      locateBtn.textContent = "Ricerca posizione...";
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          userLocation = {
+            lat: pos.coords.latitude,
+            lon: pos.coords.longitude,
+            accuracy: pos.coords.accuracy
+          };
+          locateBtn.disabled = false;
+          locateBtn.textContent = "Aggiorna posizione";
+          statusLine.textContent = `Posizione attiva (${userLocation.lat.toFixed(4)}, ${userLocation.lon.toFixed(4)} · ±${Math.round(userLocation.accuracy)} m)`;
+          currentPage = 1;
+          renderAll();
+        },
+        (err) => {
+          locateBtn.disabled = false;
+          locateBtn.textContent = "Usa la mia posizione";
+          const messages = {
+            1: "Permesso posizione negato dal browser.",
+            2: "Posizione non disponibile (rete/GPS).",
+            3: "Timeout nella rilevazione della posizione."
+          };
+          statusLine.textContent = messages[err.code] || "Errore durante la geolocalizzazione.";
+        },
+        { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
+      );
+    }
+
+    function isDcStation(row) {
+      const preferredCols = csvHeaders.filter(h => {
+        const low = h.toLowerCase();
+        return ["dc", "corrente", "power", "potenza", "socket", "presa", "connett", "connector", "evse", "type", "tipo", "format", "standard"].some(k => low.includes(k));
+      });
+      const sourceValues = (preferredCols.length ? preferredCols : csvHeaders).map(h => String(row[h] || ""));
+      const combined = sourceValues.join(" ");
+      return /\bDC\b/i.test(combined)
+        || /corrente\s*continua/i.test(combined)
+        || /direct[_\s-]*current/i.test(combined)
+        || /(ccs|chademo|combo|hpc|supercharger|iec_62196_t2_combo)/i.test(combined);
+    }
+
+    function loadCsvFromCandidates(index = 0, bustCache = false) {
+      if (index >= CSV_URLS.length) {
+        statusLine.textContent = "Errore: impossibile caricare il CSV da nessuna sorgente.";
+        stats.textContent = "Caricamento fallito.";
+        cardsGrid.innerHTML = `<div class="empty">Verifica che il file CSV esista o sia raggiungibile.</div>`;
+        return;
+      }
+
+      const baseUrl = CSV_URLS[index];
+      const url = bustCache ? `${baseUrl}${baseUrl.includes("?") ? "&" : "?"}t=${Date.now()}` : baseUrl;
+      statusLine.textContent = `Caricamento da ${baseUrl}...`;
+
+      Papa.parse(url, {
+        download: true,
+        header: true,
+        skipEmptyLines: true,
+        transformHeader: normalizeHeader,
+        complete: function(results) {
+          const headers = (results.meta.fields || []).filter(Boolean);
+          if (!headers.length || !results.data.length) {
+            loadCsvFromCandidates(index + 1, bustCache);
+            return;
+          }
+
+         csvHeaders = headers;
+allRows = results.data.map(row => {
+  const cleanRow = {};
+  csvHeaders.forEach(h => {
+    const val = row[h] !== undefined && row[h] !== null ? String(row[h]).trim() : "";
+    cleanRow[h] = isOperatorHeader(h) ? resolveOperatorName(val) : val;
+  });
+  const evseCol = csvHeaders.find(h => h.toLowerCase() === "id_evse");
+  cleanRow._gestore = evseCol ? resolveOperatorFromEvse(cleanRow[evseCol]) : "-";
+  return cleanRow;
+});
+
+          statusLine.textContent = `Sorgente attiva: ${baseUrl} · Aggiornato: ${new Date().toLocaleString("it-IT")}`;
+          syncGeoFilters();
+          buildColumnControls();
+          renderAll();
+        },
+        error: function() {
+          loadCsvFromCandidates(index + 1, bustCache);
+        }
+      });
+    }
+
+    function fillSelectOptions(selectEl, defaultLabel, values, currentValue) {
+      selectEl.innerHTML = `<option value="">${escapeHtml(defaultLabel)}</option>`;
+      values.forEach(val => {
+        const opt = document.createElement("option");
+        opt.value = val;
+        opt.textContent = val;
+        if (val === currentValue) opt.selected = true;
+        selectEl.appendChild(opt);
+      });
+      if (currentValue && !values.includes(currentValue)) selectEl.value = "";
+    }
+
+    function syncGeoFilters() {
+      const regCol = findRegionHeader(csvHeaders);
+      const provCol = findProvinceHeader(csvHeaders);
+      const cityCol = findCityHeader(csvHeaders);
+
+      const selectedReg = regionFilter.value;
+      const selectedProv = provinceFilter.value;
+      const selectedCity = cityFilter.value;
+
+      if (regCol) {
+        const regions = [...new Set(
+          allRows
+            .filter(r => (!selectedProv || !provCol || r[provCol] === selectedProv) && (!selectedCity || !cityCol || r[cityCol] === selectedCity))
+            .map(r => r[regCol])
+            .filter(v => v && v !== "-")
+        )].sort((a, b) => a.localeCompare(b, "it"));
+        fillSelectOptions(regionFilter, "Tutte le regioni", regions, selectedReg);
+      } else {
+        fillSelectOptions(regionFilter, "Tutte le regioni", [], "");
+      }
+
+      const activeReg = regionFilter.value;
+      if (provCol) {
+        const provinces = [...new Set(
+          allRows
+            .filter(r => (!activeReg || !regCol || r[regCol] === activeReg) && (!selectedCity || !cityCol || r[cityCol] === selectedCity))
+            .map(r => r[provCol])
+            .filter(v => v && v !== "-")
+        )].sort((a, b) => a.localeCompare(b, "it"));
+        fillSelectOptions(provinceFilter, "Tutte le province", provinces, selectedProv);
+      } else {
+        fillSelectOptions(provinceFilter, "Tutte le province", [], "");
+      }
+
+      const activeProv = provinceFilter.value;
+      if (cityCol) {
+        const cities = [...new Set(
+          allRows
+            .filter(r => (!activeReg || !regCol || r[regCol] === activeReg) && (!activeProv || !provCol || r[provCol] === activeProv))
+            .map(r => r[cityCol])
+            .filter(v => v && v !== "-")
+        )].sort((a, b) => a.localeCompare(b, "it"));
+        fillSelectOptions(cityFilter, "Tutte le città / comuni", cities, selectedCity);
+      } else {
+        fillSelectOptions(cityFilter, "Tutte le città / comuni", [], "");
+      }
+    }
+
+    function toggleColumn(colName) {
+      if (hiddenCols.has(colName)) hiddenCols.delete(colName);
+      else hiddenCols.add(colName);
+      saveHiddenCols();
+      buildColumnControls();
+      renderAll();
+    }
+
+    function buildColumnControls() {
+      columnsList.innerHTML = "";
+      csvHeaders.forEach(col => {
+        const isHidden = hiddenCols.has(col);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "col-toggle-btn" + (isHidden ? " is-hidden" : "");
+        btn.innerHTML = `<span>${isHidden ? "+" : "×"}</span><span>${escapeHtml(col)}</span>`;
+        btn.addEventListener("click", () => toggleColumn(col));
+        columnsList.appendChild(btn);
+      });
+    }
+
+    function renderAll() {
+      const visibleCols = csvHeaders.filter(col => !hiddenCols.has(col));
+      const titleCol = findTitleHeader(csvHeaders);
+      const { lat: latCol, lon: lonCol } = findLatLonHeaders(csvHeaders);
+      const hasMapCol = Boolean(latCol && lonCol);
+      const gestoreLabel = row._gestore || "-";
+
+      const query = searchInput.value.toLowerCase().trim();
+      const regCol = findRegionHeader(csvHeaders);
+      const provCol = findProvinceHeader(csvHeaders);
+      const cityCol = findCityHeader(csvHeaders);
+      const dcOnly = dcOnlyFilter.checked;
+      const maxRadiusKm = radiusFilter.value ? Number(radiusFilter.value) : null;
+
+      let filtered = allRows
+        .map(row => {
+          let distKm = Infinity;
+          if (userLocation && hasMapCol) {
+            const lat = parseCoord(row[latCol]);
+            const lon = parseCoord(row[lonCol]);
+            if (Number.isFinite(lat) && Number.isFinite(lon)) {
+              distKm = haversineKm(userLocation.lat, userLocation.lon, lat, lon);
+            }
+          }
+          return { row, distKm };
+        })
+        .filter(({ row, distKm }) => {
+          const matchReg = !regionFilter.value || !regCol || row[regCol] === regionFilter.value;
+          const matchProv = !provinceFilter.value || !provCol || row[provCol] === provinceFilter.value;
+          const matchCity = !cityFilter.value || !cityCol || row[cityCol] === cityFilter.value;
+          const matchDc = !dcOnly || isDcStation(row);
+          const matchRadius = maxRadiusKm === null || (userLocation && distKm <= maxRadiusKm);
+          const matchText = !query || Object.values(row).some(val => String(val).toLowerCase().includes(query));
+          return matchReg && matchProv && matchCity && matchDc && matchRadius && matchText;
+        });
+
+      if (userLocation && hasMapCol) {
+        filtered.sort((a, b) => a.distKm - b.distKm);
+      }
+
+      const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+      if (currentPage > totalPages) currentPage = totalPages;
+      if (currentPage < 1) currentPage = 1;
+
+      const startIdx = (currentPage - 1) * PAGE_SIZE;
+      const pageItems = filtered.slice(startIdx, startIdx + PAGE_SIZE);
+
+      const shownFrom = filtered.length === 0 ? 0 : startIdx + 1;
+      const shownTo = Math.min(startIdx + PAGE_SIZE, filtered.length);
+      const dcTag = dcOnly ? " · Filtro: solo DC" : "";
+      const radiusTag = maxRadiusKm !== null ? ` · Raggio: ${maxRadiusKm} km` : "";
+      stats.textContent = `Trovate ${filtered.length.toLocaleString("it-IT")} colonnine (mostrate: ${shownFrom.toLocaleString("it-IT")}–${shownTo.toLocaleString("it-IT")})${dcTag}${radiusTag} · Colonne visibili: ${visibleCols.length}/${csvHeaders.length}`;
+
+      pageInfo.textContent = `Pagina ${currentPage.toLocaleString("it-IT")} di ${totalPages.toLocaleString("it-IT")}`;
+      prevBtn.disabled = currentPage <= 1;
+      nextBtn.disabled = currentPage >= totalPages;
+
+      if (!pageItems.length) {
+        cardsGrid.innerHTML = `<div class="empty">Nessuna colonnina trovata con i filtri selezionati.</div>`;
+        return;
+      }
+
+      if (!visibleCols.length && !hasMapCol) {
+        cardsGrid.innerHTML = `<div class="empty">Tutte le colonne sono nascoste. Clicca su "Mostra tutte le colonne" qui sopra.</div>`;
+        return;
+      }
+
+      cardsGrid.innerHTML = pageItems.map(({ row, distKm }) => {
+        const titleText = (titleCol && row[titleCol]) ? row[titleCol] : "Colonnina di ricarica";
+        const distBadge = (userLocation && Number.isFinite(distKm))
+          ? `<span class="dist-badge">${escapeHtml(formatDistance(distKm))}</span>`
+          : "";
+
+        const fieldsHtml = visibleCols.map(col => `
+          <div class="field-item">
+            <div class="field-head">
+              <span class="field-label">${escapeHtml(col)}</span>
+              <button type="button" class="field-hide-btn" title="Nascondi colonna ${escapeHtml(col)}" data-hide-col="${escapeHtml(col)}">✕</button>
+            </div>
+            <div class="field-value">${escapeHtml(row[col] || "-")}</div>
+          </div>
+        `).join("");
+
+        let mapFooter = "";
+        if (hasMapCol) {
+          const latVal = row[latCol];
+          const lonVal = row[lonCol];
+          if (latVal && lonVal) {
+            mapFooter = `
+              <div class="card-footer">
+                <a class="map-link" href="https://www.google.com/maps?q=${encodeURIComponent(latVal + "," + lonVal)}" target="_blank" rel="noopener">Apri mappa ↗</a>
+              </div>
+            `;
+          }
+        }
+
+        return `
+          <article class="station-card">
+            <div class="card-top">
+              <h2 class="card-title">${escapeHtml(titleText)}</h2>
+              <div class="card-badges">${distBadge}</div>
+            </div>
+            <div class="card-fields">${fieldsHtml}</div>
+            ${mapFooter}
+          </article>
+        `;
+      }).join("");
+
+      cardsGrid.querySelectorAll(".field-hide-btn").forEach(btn => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          toggleColumn(btn.getAttribute("data-hide-col"));
+        });
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    locateBtn.addEventListener("click", requestUserLocation);
+    reloadBtn.addEventListener("click", () => loadCsvFromCandidates(0, true));
+    showAllColsBtn.addEventListener("click", () => {
+      hiddenCols.clear();
+      saveHiddenCols();
+      buildColumnControls();
+      renderAll();
+    });
+
+    searchInput.addEventListener("input", () => { currentPage = 1; renderAll(); });
+    regionFilter.addEventListener("change", () => { provinceFilter.value = ""; cityFilter.value = ""; syncGeoFilters(); currentPage = 1; renderAll(); });
+    provinceFilter.addEventListener("change", () => { cityFilter.value = ""; syncGeoFilters(); currentPage = 1; renderAll(); });
+    cityFilter.addEventListener("change", () => { syncGeoFilters(); currentPage = 1; renderAll(); });
+    radiusFilter.addEventListener("change", () => { currentPage = 1; renderAll(); });
+    dcOnlyFilter.addEventListener("change", () => { currentPage = 1; renderAll(); });
+
+    prevBtn.addEventListener("click", () => { if (currentPage > 1) { currentPage--; renderAll(); window.scrollTo({ top: 0, behavior: "smooth" }); } });
+    nextBtn.addEventListener("click", () => { currentPage++; renderAll(); window.scrollTo({ top: 0, behavior: "smooth" }); });
+
+    loadCsvFromCandidates(0, false);
+  </script>
+</body>
+</html>
