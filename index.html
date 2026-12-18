@@ -21,11 +21,12 @@
       background-color: var(--bg);
       color: var(--text);
       margin: 0;
-      padding: 20px;
+      padding: 16px;
     }
 
     .container {
-      max-width: 1400px;
+      width: 100%;
+      max-width: 1600px;
       margin: 0 auto;
     }
 
@@ -35,7 +36,7 @@
       justify-content: space-between;
       align-items: center;
       gap: 12px;
-      margin-bottom: 20px;
+      margin-bottom: 18px;
     }
 
     .header-actions {
@@ -44,8 +45,8 @@
       gap: 10px;
     }
 
-    h1 { margin: 0 0 4px 0; font-size: 1.6rem; color: var(--primary); }
-    .subtitle { margin: 0; color: var(--muted); font-size: 0.9rem; }
+    h1 { margin: 0 0 4px 0; font-size: clamp(1.25rem, 2.5vw, 1.65rem); color: var(--primary); }
+    .subtitle { margin: 0; color: var(--muted); font-size: 0.9rem; word-break: break-word; }
 
     .btn-refresh {
       display: inline-block;
@@ -62,7 +63,7 @@
     .btn-refresh:disabled { opacity: 0.6; cursor: wait; }
 
     .btn-secondary {
-      background: #fff;
+      background: var(--card);
       color: var(--primary);
       border: 1px solid var(--primary);
     }
@@ -71,9 +72,9 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       background: var(--card);
-      padding: 16px;
+      padding: 14px;
       border-radius: 10px;
       border: 1px solid var(--border);
       margin-bottom: 14px;
@@ -84,8 +85,8 @@
       border: 1px solid var(--border);
       border-radius: 6px;
       font-size: 0.95rem;
-      flex: 1;
-      min-width: 180px;
+      flex: 1 1 200px;
+      min-width: 0;
       background: #fff;
     }
 
@@ -102,7 +103,6 @@
       color: var(--text);
       cursor: pointer;
       user-select: none;
-      white-space: nowrap;
     }
 
     .flag-toggle input[type="checkbox"] {
@@ -114,7 +114,7 @@
 
     .columns-bar {
       background: var(--card);
-      padding: 12px 16px;
+      padding: 12px 14px;
       border-radius: 10px;
       border: 1px solid var(--border);
       margin-bottom: 14px;
@@ -180,61 +180,126 @@
       margin-bottom: 12px;
     }
 
-    .table-wrapper {
-      background: var(--card);
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      overflow-x: auto;
-    }
-
-    table {
+    /* Griglia a schede adattiva: 1 colonna su schermi stretti, più colonne su schermi larghi */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+      gap: 14px;
       width: 100%;
-      border-collapse: collapse;
-      text-align: left;
-      font-size: 0.88rem;
     }
 
-    th, td {
-      padding: 10px 12px;
+    .station-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      padding-bottom: 10px;
       border-bottom: 1px solid var(--border);
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 1.02rem;
+      font-weight: 700;
+      color: var(--text);
+      overflow-wrap: anywhere;
+    }
+
+    .card-badges {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .dist-badge {
+      background: #ccfbf1;
+      color: #0f766e;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
       white-space: nowrap;
     }
 
-    th {
-      background: #f1f5f9;
-      font-weight: 600;
-      position: sticky;
-      top: 0;
+    .card-fields {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px 12px;
     }
 
-    .th-inner {
-      display: inline-flex;
+    .field-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: #f8fafc;
+    }
+
+    .field-head {
+      display: flex;
+      justify-content: space-between;
       align-items: center;
       gap: 6px;
     }
 
-    .th-hide-btn {
-      background: transparent;
-      border: 1px solid transparent;
+    .field-label {
+      font-size: 0.74rem;
+      font-weight: 600;
       color: var(--muted);
-      border-radius: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+      overflow-wrap: anywhere;
+    }
+
+    .field-hide-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 0.75rem;
       cursor: pointer;
-      font-size: 0.78rem;
+      padding: 0 3px;
       line-height: 1;
-      padding: 2px 5px;
+      flex-shrink: 0;
+    }
+    .field-hide-btn:hover { color: #b91c1c; }
+
+    .field-value {
+      font-size: 0.9rem;
+      color: var(--text);
+      overflow-wrap: anywhere;
+      word-break: break-word;
     }
 
-    .th-hide-btn:hover {
-      background: #e2e8f0;
-      color: #b91c1c;
+    .card-footer {
+      margin-top: auto;
+      padding-top: 8px;
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 12px;
     }
-
-    tr:hover { background: #f8fafc; }
 
     .map-link {
       color: var(--primary);
       text-decoration: none;
-      font-weight: 500;
+      font-weight: 600;
+      font-size: 0.9rem;
     }
     .map-link:hover { text-decoration: underline; }
 
@@ -244,7 +309,7 @@
       align-items: center;
       flex-wrap: wrap;
       gap: 10px;
-      margin-top: 16px;
+      margin-top: 18px;
     }
 
     .pagination button {
@@ -275,9 +340,20 @@
     }
 
     .loading, .empty {
+      grid-column: 1 / -1;
       text-align: center;
       padding: 40px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
       color: var(--muted);
+    }
+
+    /* Su smartphone in verticale: una sola scheda larga per riga */
+    @media (max-width: 540px) {
+      body { padding: 10px; }
+      .cards-grid { grid-template-columns: 1fr; }
+      .card-fields { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -320,7 +396,7 @@
 
     <div class="columns-bar">
       <div class="columns-header">
-        <span>Colonne del CSV (clicca per nascondere o mostrare):</span>
+        <span>Colonne del CSV da mostrare nelle schede:</span>
         <button type="button" class="btn-reset-cols" id="showAllColsBtn">Mostra tutte le colonne</button>
       </div>
       <div class="columns-list" id="columnsList"></div>
@@ -330,15 +406,8 @@
       <div id="stats">Caricamento dati in corso...</div>
     </div>
 
-    <div class="table-wrapper">
-      <table id="stationsTable">
-        <thead id="tableHead">
-          <tr><th>Caricamento...</th></tr>
-        </thead>
-        <tbody id="tableBody">
-          <tr><td class="loading">Attendere, lettura del dataset...</td></tr>
-        </tbody>
-      </table>
+    <div class="cards-grid" id="cardsGrid">
+      <div class="loading">Attendere, lettura del dataset...</div>
     </div>
 
     <div class="pagination" id="pagination">
@@ -386,8 +455,7 @@
     const dcOnlyFilter = document.getElementById("dcOnlyFilter");
     const columnsList = document.getElementById("columnsList");
     const showAllColsBtn = document.getElementById("showAllColsBtn");
-    const tableHead = document.getElementById("tableHead");
-    const tableBody = document.getElementById("tableBody");
+    const cardsGrid = document.getElementById("cardsGrid");
     const stats = document.getElementById("stats");
     const prevBtn = document.getElementById("prevBtn");
     const nextBtn = document.getElementById("nextBtn");
@@ -449,6 +517,15 @@
         || null;
     }
 
+    function findTitleHeader(headers) {
+      const keys = ["cpo", "operatore", "gestore", "denominazione", "ragione_sociale", "name", "indirizzo", "address"];
+      for (const k of keys) {
+        const match = headers.find(h => h.toLowerCase() === k || h.toLowerCase().includes(k));
+        if (match) return match;
+      }
+      return headers[0] || null;
+    }
+
     function findLatLonHeaders(headers) {
       const lat = headers.find(h => ["lat", "latitude", "latitudine"].includes(h.toLowerCase()))
         || headers.find(h => h.toLowerCase().includes("lat"));
@@ -475,7 +552,7 @@
     }
 
     function formatDistance(km) {
-      if (!Number.isFinite(km)) return "-";
+      if (!Number.isFinite(km)) return "";
       if (km < 1) return `${Math.round(km * 1000)} m`;
       return `${km.toFixed(1).replace(".", ",")} km`;
     }
@@ -533,7 +610,7 @@
       if (index >= CSV_URLS.length) {
         statusLine.textContent = "Errore: impossibile caricare il CSV da nessuna sorgente.";
         stats.textContent = "Caricamento fallito.";
-        tableBody.innerHTML = `<tr><td class="empty">Verifica che il file CSV esista o sia raggiungibile.</td></tr>`;
+        cardsGrid.innerHTML = `<div class="empty">Verifica che il file CSV esista o sia raggiungibile.</div>`;
         return;
       }
 
@@ -657,29 +734,9 @@
 
     function renderAll() {
       const visibleCols = csvHeaders.filter(col => !hiddenCols.has(col));
+      const titleCol = findTitleHeader(csvHeaders);
       const { lat: latCol, lon: lonCol } = findLatLonHeaders(csvHeaders);
       const hasMapCol = Boolean(latCol && lonCol);
-      const hasDistanceCol = Boolean(userLocation && hasMapCol);
-      const totalVisibleColumns = visibleCols.length + (hasDistanceCol ? 1 : 0) + (hasMapCol ? 1 : 0);
-
-      const thHtml = visibleCols.map(col => `
-        <th>
-          <span class="th-inner">
-            <span>${escapeHtml(col)}</span>
-            <button type="button" class="th-hide-btn" title="Nascondi colonna ${escapeHtml(col)}" data-hide-col="${escapeHtml(col)}">✕</button>
-          </span>
-        </th>
-      `).join("")
-        + (hasDistanceCol ? `<th>Distanza</th>` : "")
-        + (hasMapCol ? `<th>Mappa</th>` : "");
-
-      tableHead.innerHTML = `<tr>${thHtml || "<th>Nessuna colonna visibile</th>"}</tr>`;
-      tableHead.querySelectorAll(".th-hide-btn").forEach(btn => {
-        btn.addEventListener("click", (e) => {
-          e.stopPropagation();
-          toggleColumn(btn.getAttribute("data-hide-col"));
-        });
-      });
 
       const query = searchInput.value.toLowerCase().trim();
       const regCol = findRegionHeader(csvHeaders);
@@ -732,29 +789,62 @@
       nextBtn.disabled = currentPage >= totalPages;
 
       if (!pageItems.length) {
-        tableBody.innerHTML = `<tr><td colspan="${Math.max(1, totalVisibleColumns)}" class="empty">Nessuna colonnina trovata con i filtri selezionati.</td></tr>`;
+        cardsGrid.innerHTML = `<div class="empty">Nessuna colonnina trovata con i filtri selezionati.</div>`;
         return;
       }
 
-      if (totalVisibleColumns === 0) {
-        tableBody.innerHTML = `<tr><td class="empty">Tutte le colonne sono nascoste. Clicca su "Mostra tutte le colonne" qui sopra.</td></tr>`;
+      if (!visibleCols.length && !hasMapCol) {
+        cardsGrid.innerHTML = `<div class="empty">Tutte le colonne sono nascoste. Clicca su "Mostra tutte le colonne" qui sopra.</div>`;
         return;
       }
 
-      tableBody.innerHTML = pageItems.map(({ row, distKm }) => {
-        const cells = visibleCols.map(col => `<td>${escapeHtml(row[col] || "-")}</td>`).join("");
-        const distCell = hasDistanceCol ? `<td>${escapeHtml(formatDistance(distKm))}</td>` : "";
-        let mapCell = "";
+      cardsGrid.innerHTML = pageItems.map(({ row, distKm }) => {
+        const titleText = (titleCol && row[titleCol]) ? row[titleCol] : "Colonnina di ricarica";
+        const distBadge = (userLocation && Number.isFinite(distKm))
+          ? `<span class="dist-badge">${escapeHtml(formatDistance(distKm))}</span>`
+          : "";
+
+        const fieldsHtml = visibleCols.map(col => `
+          <div class="field-item">
+            <div class="field-head">
+              <span class="field-label">${escapeHtml(col)}</span>
+              <button type="button" class="field-hide-btn" title="Nascondi colonna ${escapeHtml(col)}" data-hide-col="${escapeHtml(col)}">✕</button>
+            </div>
+            <div class="field-value">${escapeHtml(row[col] || "-")}</div>
+          </div>
+        `).join("");
+
+        let mapFooter = "";
         if (hasMapCol) {
           const latVal = row[latCol];
           const lonVal = row[lonCol];
-          const link = (latVal && lonVal)
-            ? `<a class="map-link" href="https://www.google.com/maps?q=${encodeURIComponent(latVal + "," + lonVal)}" target="_blank" rel="noopener">Apri mappa ↗</a>`
-            : "-";
-          mapCell = `<td>${link}</td>`;
+          if (latVal && lonVal) {
+            mapFooter = `
+              <div class="card-footer">
+                <a class="map-link" href="https://www.google.com/maps?q=${encodeURIComponent(latVal + "," + lonVal)}" target="_blank" rel="noopener">Apri mappa ↗</a>
+              </div>
+            `;
+          }
         }
-        return `<tr>${cells}${distCell}${mapCell}</tr>`;
+
+        return `
+          <article class="station-card">
+            <div class="card-top">
+              <h2 class="card-title">${escapeHtml(titleText)}</h2>
+              <div class="card-badges">${distBadge}</div>
+            </div>
+            <div class="card-fields">${fieldsHtml}</div>
+            ${mapFooter}
+          </article>
+        `;
       }).join("");
+
+      cardsGrid.querySelectorAll(".field-hide-btn").forEach(btn => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          toggleColumn(btn.getAttribute("data-hide-col"));
+        });
+      });
     }
 
     function escapeHtml(str) {
