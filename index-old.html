@@ -425,36 +425,18 @@
     const STORAGE_KEY = "pun_hidden_columns_v1";
     const PAGE_SIZE = 100;
 
-   const OPERATOR_NAMES = {
-  "ENX": "Enel X Way",
-  "BEC": "Be Charge",
-  "A2A": "A2A E-Moving",
-  "ASM": "ASM",
-  "EWI": "Ewiva",
-  "A2C": "A2A / City Plug",
-  "F2X": "Free To X",
-  "GAU": "GAU",
-  "CGR": "CGR",
-  "ECO": "ECO",
-  "SCA": "SCA"
-};
-
-function extractEvseOperatorCode(idEvse) {
-  const clean = String(idEvse ?? "").trim().toUpperCase();
-  if (clean.length < 6) return "";
-  // Caratteri 4, 5 e 6 (indici 3, 4, 5)
-  const code = clean.slice(3, 6);
-  return /^[A-Z0-9]{3}$/.test(code) ? code : "";
-}
-
-function resolveOperatorFromEvse(idEvse) {
-  const code = extractEvseOperatorCode(idEvse);
-  if (!code) return "-";
-  if (OPERATOR_NAMES[code]) {
-    return `${OPERATOR_NAMES[code]} (${code})`;
-  }
-  return code;
-}
+    const OPERATOR_NAMES = {
+      "ENX": "Enel X Way",
+      "EWE": "Ewiva",
+      "BEP": "Be Charge",
+      "A2A": "A2A E-Moving",
+      "ION": "Ionity",
+      "TES": "Tesla",
+      "DUV": "Duferco Energia",
+      "NEO": "Neogy",
+      "REP": "Repower",
+      "PLEN": "Plenitude On The Road"
+    };
 
     let allRows = [];
     let csvHeaders = [];
@@ -536,7 +518,7 @@ function resolveOperatorFromEvse(idEvse) {
     }
 
     function findTitleHeader(headers) {
-      const keys = ["ID_EVSE", "cpo", "operatore", "gestore", "denominazione", "ragione_sociale", "name", "indirizzo", "address"];
+      const keys = ["cpo", "operatore", "gestore", "denominazione", "ragione_sociale", "name", "indirizzo", "address"];
       for (const k of keys) {
         const match = headers.find(h => h.toLowerCase() === k || h.toLowerCase().includes(k));
         if (match) return match;
@@ -648,17 +630,15 @@ function resolveOperatorFromEvse(idEvse) {
             return;
           }
 
-         csvHeaders = headers;
-allRows = results.data.map(row => {
-  const cleanRow = {};
-  csvHeaders.forEach(h => {
-    const val = row[h] !== undefined && row[h] !== null ? String(row[h]).trim() : "";
-    cleanRow[h] = isOperatorHeader(h) ? resolveOperatorName(val) : val;
-  });
-  const evseCol = csvHeaders.find(h => h.toLowerCase() === "id_evse");
-  cleanRow._gestore = evseCol ? resolveOperatorFromEvse(cleanRow[evseCol]) : "-";
-  return cleanRow;
-});
+          csvHeaders = headers;
+          allRows = results.data.map(row => {
+            const cleanRow = {};
+            csvHeaders.forEach(h => {
+              const val = row[h] !== undefined && row[h] !== null ? String(row[h]).trim() : "";
+              cleanRow[h] = isOperatorHeader(h) ? resolveOperatorName(val) : val;
+            });
+            return cleanRow;
+          });
 
           statusLine.textContent = `Sorgente attiva: ${baseUrl} · Aggiornato: ${new Date().toLocaleString("it-IT")}`;
           syncGeoFilters();
@@ -757,7 +737,6 @@ allRows = results.data.map(row => {
       const titleCol = findTitleHeader(csvHeaders);
       const { lat: latCol, lon: lonCol } = findLatLonHeaders(csvHeaders);
       const hasMapCol = Boolean(latCol && lonCol);
-      const gestoreLabel = row._gestore || "-";
 
       const query = searchInput.value.toLowerCase().trim();
       const regCol = findRegionHeader(csvHeaders);
