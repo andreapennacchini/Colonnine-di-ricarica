@@ -518,7 +518,7 @@
     }
 
     function findTitleHeader(headers) {
-      const keys = ["cpo", "operatore", "gestore", "denominazione", "ragione_sociale", "name", "indirizzo", "address", "ID_EVSE"];
+      const keys = ["ID_EVSE", "cpo", "operatore", "gestore", "denominazione", "ragione_sociale", "name", "indirizzo", "address"];
       for (const k of keys) {
         const match = headers.find(h => h.toLowerCase() === k || h.toLowerCase().includes(k));
         if (match) return match;
