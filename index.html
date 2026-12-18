@@ -757,7 +757,6 @@ allRows = results.data.map(row => {
       const titleCol = findTitleHeader(csvHeaders);
       const { lat: latCol, lon: lonCol } = findLatLonHeaders(csvHeaders);
       const hasMapCol = Boolean(latCol && lonCol);
-      const gestoreLabel = row._gestore || "-";
 
       const query = searchInput.value.toLowerCase().trim();
       const regCol = findRegionHeader(csvHeaders);
