@@ -426,17 +426,35 @@
     const PAGE_SIZE = 100;
 
     const OPERATOR_NAMES = {
-      "ENX": "Enel X Way",
-      "EWE": "Ewiva",
-      "BEP": "Be Charge",
-      "A2A": "A2A E-Moving",
-      "ION": "Ionity",
-      "TES": "Tesla",
-      "DUV": "Duferco Energia",
-      "NEO": "Neogy",
-      "REP": "Repower",
-      "PLEN": "Plenitude On The Road"
-    };
+  "ENX": "Enel X Way",
+  "BEC": "Be Charge",
+  "A2A": "A2A E-Moving",
+  "ASM": "ASM",
+  "EWI": "Ewiva",
+  "A2C": "A2A / City Plug",
+  "F2X": "Free To X",
+  "GAU": "GAU",
+  "CGR": "CGR",
+  "ECO": "ECO",
+  "SCA": "SCA"
+};
+
+function extractEvseOperatorCode(idEvse) {
+  const clean = String(idEvse ?? "").trim().toUpperCase();
+  if (clean.length < 6) return "";
+  // Caratteri 4, 5 e 6 (indici 3, 4, 5)
+  const code = clean.slice(3, 6);
+  return /^[A-Z0-9]{3}$/.test(code) ? code : "";
+}
+
+function resolveOperatorFromEvse(idEvse) {
+  const code = extractEvseOperatorCode(idEvse);
+  if (!code) return "-";
+  if (OPERATOR_NAMES[code]) {
+    return `${OPERATOR_NAMES[code]} (${code})`;
+  }
+  return code;
+}
 
     let allRows = [];
     let csvHeaders = [];
