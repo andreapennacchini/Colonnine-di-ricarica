@@ -38,6 +38,12 @@
       margin-bottom: 20px;
     }
 
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
     h1 { margin: 0 0 4px 0; font-size: 1.6rem; color: var(--primary); }
     .subtitle { margin: 0; color: var(--muted); font-size: 0.9rem; }
 
@@ -53,6 +59,13 @@
       cursor: pointer;
     }
     .btn-refresh:hover { opacity: 0.92; }
+    .btn-refresh:disabled { opacity: 0.6; cursor: wait; }
+
+    .btn-secondary {
+      background: #fff;
+      color: var(--primary);
+      border: 1px solid var(--primary);
+    }
 
     .controls {
       display: flex;
@@ -275,7 +288,10 @@
         <h1>Colonnine di Ricarica Elettrica (Dati PUN)</h1>
         <p class="subtitle" id="statusLine">Pronto al caricamento...</p>
       </div>
-      <button type="button" class="btn-refresh" id="reloadBtn">Ricarica dati</button>
+      <div class="header-actions">
+        <button type="button" class="btn-refresh btn-secondary" id="locateBtn">Usa la mia posizione</button>
+        <button type="button" class="btn-refresh" id="reloadBtn">Ricarica dati</button>
+      </div>
     </header>
 
     <div class="controls">
@@ -288,6 +304,13 @@
       </select>
       <select id="cityFilter">
         <option value="">Tutte le città / comuni</option>
+      </select>
+      <select id="radiusFilter">
+        <option value="">Qualsiasi distanza</option>
+        <option value="10">Entro 10 km</option>
+        <option value="25">Entro 25 km</option>
+        <option value="50">Entro 50 km</option>
+        <option value="100">Entro 100 km</option>
       </select>
       <label class="flag-toggle" for="dcOnlyFilter">
         <input type="checkbox" id="dcOnlyFilter">
@@ -350,13 +373,16 @@
     let csvHeaders = [];
     let hiddenCols = new Set(loadHiddenCols());
     let currentPage = 1;
+    let userLocation = null;
 
     const statusLine = document.getElementById("statusLine");
+    const locateBtn = document.getElementById("locateBtn");
     const reloadBtn = document.getElementById("reloadBtn");
     const searchInput = document.getElementById("searchInput");
     const regionFilter = document.getElementById("regionFilter");
     const provinceFilter = document.getElementById("provinceFilter");
     const cityFilter = document.getElementById("cityFilter");
+    const radiusFilter = document.getElementById("radiusFilter");
     const dcOnlyFilter = document.getElementById("dcOnlyFilter");
     const columnsList = document.getElementById("columnsList");
     const showAllColsBtn = document.getElementById("showAllColsBtn");
@@ -431,23 +457,76 @@
       return { lat, lon };
     }
 
-    // Riconosce colonnine DC da prese/connettori, alimentazione o descrizioni nel CSV
+    function parseCoord(val) {
+      if (val === undefined || val === null) return NaN;
+      const num = parseFloat(String(val).replace(",", ".").trim());
+      return Number.isFinite(num) ? num : NaN;
+    }
+
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const toRad = deg => (deg * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function formatDistance(km) {
+      if (!Number.isFinite(km)) return "-";
+      if (km < 1) return `${Math.round(km * 1000)} m`;
+      return `${km.toFixed(1).replace(".", ",")} km`;
+    }
+
+    function requestUserLocation() {
+      if (!("geolocation" in navigator)) {
+        statusLine.textContent = "Geolocalizzazione non supportata da questo browser.";
+        return;
+      }
+
+      locateBtn.disabled = true;
+      locateBtn.textContent = "Ricerca posizione...";
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          userLocation = {
+            lat: pos.coords.latitude,
+            lon: pos.coords.longitude,
+            accuracy: pos.coords.accuracy
+          };
+          locateBtn.disabled = false;
+          locateBtn.textContent = "Aggiorna posizione";
+          statusLine.textContent = `Posizione attiva (${userLocation.lat.toFixed(4)}, ${userLocation.lon.toFixed(4)} · ±${Math.round(userLocation.accuracy)} m)`;
+          currentPage = 1;
+          renderAll();
+        },
+        (err) => {
+          locateBtn.disabled = false;
+          locateBtn.textContent = "Usa la mia posizione";
+          const messages = {
+            1: "Permesso posizione negato dal browser.",
+            2: "Posizione non disponibile (rete/GPS).",
+            3: "Timeout nella rilevazione della posizione."
+          };
+          statusLine.textContent = messages[err.code] || "Errore durante la geolocalizzazione.";
+        },
+        { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
+      );
+    }
+
     function isDcStation(row) {
       const preferredCols = csvHeaders.filter(h => {
         const low = h.toLowerCase();
         return ["dc", "corrente", "power", "potenza", "socket", "presa", "connett", "connector", "evse", "type", "tipo", "format", "standard"].some(k => low.includes(k));
       });
-
       const sourceValues = (preferredCols.length ? preferredCols : csvHeaders).map(h => String(row[h] || ""));
       const combined = sourceValues.join(" ");
-
-      if (/\bDC\b/i.test(combined) || /corrente\s*continua/i.test(combined) || /direct[_\s-]*current/i.test(combined)) {
-        return true;
-      }
-      if (/(ccs|chademo|combo|hpc|supercharger|iec_62196_t2_combo)/i.test(combined)) {
-        return true;
-      }
-      return false;
+      return /\bDC\b/i.test(combined)
+        || /corrente\s*continua/i.test(combined)
+        || /direct[_\s-]*current/i.test(combined)
+        || /(ccs|chademo|combo|hpc|supercharger|iec_62196_t2_combo)/i.test(combined);
     }
 
     function loadCsvFromCandidates(index = 0, bustCache = false) {
@@ -580,7 +659,8 @@
       const visibleCols = csvHeaders.filter(col => !hiddenCols.has(col));
       const { lat: latCol, lon: lonCol } = findLatLonHeaders(csvHeaders);
       const hasMapCol = Boolean(latCol && lonCol);
-      const totalVisibleColumns = visibleCols.length + (hasMapCol ? 1 : 0);
+      const hasDistanceCol = Boolean(userLocation && hasMapCol);
+      const totalVisibleColumns = visibleCols.length + (hasDistanceCol ? 1 : 0) + (hasMapCol ? 1 : 0);
 
       const thHtml = visibleCols.map(col => `
         <th>
@@ -589,7 +669,9 @@
             <button type="button" class="th-hide-btn" title="Nascondi colonna ${escapeHtml(col)}" data-hide-col="${escapeHtml(col)}">✕</button>
           </span>
         </th>
-      `).join("") + (hasMapCol ? `<th>Mappa</th>` : "");
+      `).join("")
+        + (hasDistanceCol ? `<th>Distanza</th>` : "")
+        + (hasMapCol ? `<th>Mappa</th>` : "");
 
       tableHead.innerHTML = `<tr>${thHtml || "<th>Nessuna colonna visibile</th>"}</tr>`;
       tableHead.querySelectorAll(".th-hide-btn").forEach(btn => {
@@ -604,15 +686,33 @@
       const provCol = findProvinceHeader(csvHeaders);
       const cityCol = findCityHeader(csvHeaders);
       const dcOnly = dcOnlyFilter.checked;
+      const maxRadiusKm = radiusFilter.value ? Number(radiusFilter.value) : null;
 
-      const filtered = allRows.filter(row => {
-        const matchReg = !regionFilter.value || !regCol || row[regCol] === regionFilter.value;
-        const matchProv = !provinceFilter.value || !provCol || row[provCol] === provinceFilter.value;
-        const matchCity = !cityFilter.value || !cityCol || row[cityCol] === cityFilter.value;
-        const matchDc = !dcOnly || isDcStation(row);
-        const matchText = !query || Object.values(row).some(val => String(val).toLowerCase().includes(query));
-        return matchReg && matchProv && matchCity && matchDc && matchText;
-      });
+      let filtered = allRows
+        .map(row => {
+          let distKm = Infinity;
+          if (userLocation && hasMapCol) {
+            const lat = parseCoord(row[latCol]);
+            const lon = parseCoord(row[lonCol]);
+            if (Number.isFinite(lat) && Number.isFinite(lon)) {
+              distKm = haversineKm(userLocation.lat, userLocation.lon, lat, lon);
+            }
+          }
+          return { row, distKm };
+        })
+        .filter(({ row, distKm }) => {
+          const matchReg = !regionFilter.value || !regCol || row[regCol] === regionFilter.value;
+          const matchProv = !provinceFilter.value || !provCol || row[provCol] === provinceFilter.value;
+          const matchCity = !cityFilter.value || !cityCol || row[cityCol] === cityFilter.value;
+          const matchDc = !dcOnly || isDcStation(row);
+          const matchRadius = maxRadiusKm === null || (userLocation && distKm <= maxRadiusKm);
+          const matchText = !query || Object.values(row).some(val => String(val).toLowerCase().includes(query));
+          return matchReg && matchProv && matchCity && matchDc && matchRadius && matchText;
+        });
+
+      if (userLocation && hasMapCol) {
+        filtered.sort((a, b) => a.distKm - b.distKm);
+      }
 
       const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
       if (currentPage > totalPages) currentPage = totalPages;
@@ -624,7 +724,8 @@
       const shownFrom = filtered.length === 0 ? 0 : startIdx + 1;
       const shownTo = Math.min(startIdx + PAGE_SIZE, filtered.length);
       const dcTag = dcOnly ? " · Filtro: solo DC" : "";
-      stats.textContent = `Trovate ${filtered.length.toLocaleString("it-IT")} colonnine (mostrate: ${shownFrom.toLocaleString("it-IT")}–${shownTo.toLocaleString("it-IT")})${dcTag} · Colonne visibili: ${visibleCols.length}/${csvHeaders.length}`;
+      const radiusTag = maxRadiusKm !== null ? ` · Raggio: ${maxRadiusKm} km` : "";
+      stats.textContent = `Trovate ${filtered.length.toLocaleString("it-IT")} colonnine (mostrate: ${shownFrom.toLocaleString("it-IT")}–${shownTo.toLocaleString("it-IT")})${dcTag}${radiusTag} · Colonne visibili: ${visibleCols.length}/${csvHeaders.length}`;
 
       pageInfo.textContent = `Pagina ${currentPage.toLocaleString("it-IT")} di ${totalPages.toLocaleString("it-IT")}`;
       prevBtn.disabled = currentPage <= 1;
@@ -640,8 +741,9 @@
         return;
       }
 
-      tableBody.innerHTML = pageItems.map(row => {
+      tableBody.innerHTML = pageItems.map(({ row, distKm }) => {
         const cells = visibleCols.map(col => `<td>${escapeHtml(row[col] || "-")}</td>`).join("");
+        const distCell = hasDistanceCol ? `<td>${escapeHtml(formatDistance(distKm))}</td>` : "";
         let mapCell = "";
         if (hasMapCol) {
           const latVal = row[latCol];
@@ -651,7 +753,7 @@
             : "-";
           mapCell = `<td>${link}</td>`;
         }
-        return `<tr>${cells}${mapCell}</tr>`;
+        return `<tr>${cells}${distCell}${mapCell}</tr>`;
       }).join("");
     }
 
@@ -663,6 +765,7 @@
         .replace(/"/g, "&quot;");
     }
 
+    locateBtn.addEventListener("click", requestUserLocation);
     reloadBtn.addEventListener("click", () => loadCsvFromCandidates(0, true));
     showAllColsBtn.addEventListener("click", () => {
       hiddenCols.clear();
@@ -675,6 +778,7 @@
     regionFilter.addEventListener("change", () => { provinceFilter.value = ""; cityFilter.value = ""; syncGeoFilters(); currentPage = 1; renderAll(); });
     provinceFilter.addEventListener("change", () => { cityFilter.value = ""; syncGeoFilters(); currentPage = 1; renderAll(); });
     cityFilter.addEventListener("change", () => { syncGeoFilters(); currentPage = 1; renderAll(); });
+    radiusFilter.addEventListener("change", () => { currentPage = 1; renderAll(); });
     dcOnlyFilter.addEventListener("change", () => { currentPage = 1; renderAll(); });
 
     prevBtn.addEventListener("click", () => { if (currentPage > 1) { currentPage--; renderAll(); window.scrollTo({ top: 0, behavior: "smooth" }); } });
